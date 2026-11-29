@@ -146,8 +146,11 @@ int main() {
 		for (i = 1; i <= num_users; i++) {
 			if (fds[i].revents == POLLIN) {
 				struct TRPacket *_progress = recv_progress_pkt(fds[i].fd);
+				if (_progress == NULL) {
+					fds[i].fd = -1;
+					continue;
+				}
 				print_packet(_progress, 0);
-
 				int j;
 				for (j = 1; j <= num_users; j++) {  // loop through fds
 					if (i == j) continue;  // if same fd, skip
@@ -232,13 +235,16 @@ char * generate_text(){
 
 	lseek(file, r, SEEK_SET );
 
-	char * text = calloc(200, sizeof(char));
+	char * text = calloc(201, sizeof(char));
 	int err = read(file, text, 200);
+	close(file);
 	if(err==-1){
         printf("Error:\n");
         printf("%s\n", strerror(errno));
+        free(text);
         return 0;
     }
+	text[err] = '\0';
 
 	return remove_spaces(text);
 }

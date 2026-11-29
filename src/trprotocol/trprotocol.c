@@ -48,6 +48,7 @@ int recv_n_bytes(int sockfd, uint8_t *buf, int n) {
     while (total < n) {
         recvd = recv(sockfd, buf+total, bytesLeft, 0);
         if (recvd == -1) return errno;
+        if (recvd == 0) return -1;
         total += recvd;
         bytesLeft -= recvd;
     }
@@ -68,25 +69,30 @@ struct TRPacket * recv_types_014(int sockfd) {
     uint8_t *data = calloc(1, data_size);
 
     int _read = recv_n_bytes(sockfd, data, 2);  // read the size of the packet only
+    if (_read != 0) { free(data); free(ret); return NULL; }
     data_size = ntohs(*((uint16_t *) data));  // conversion magic
+    if (data_size < 4) { free(data); free(ret); return NULL; }
 
     data = realloc(data, data_size);
     _read = recv_n_bytes(sockfd, data+2, data_size-2);  // read the rest
+    if (_read != 0) { free(data); free(ret); return NULL; }
 
     unsigned int type = ntohs(*((uint16_t *) (data+2)));  // get the type
     if (type != 0 && type != 1 && type != 4) {  // wrong type
         free(data);
+        free(ret);
         return NULL;
     }
 
     ret->type = type;
 
     if (type == 0 || type == 1) {
+        if (data_size < 6) { free(data); free(ret); return NULL; }
         ret->uname_length = ntohs(*((uint16_t *) (data+4)));  // get the size
-        ret->username = calloc(1, ret->uname_length);
+        if (6 + ret->uname_length > data_size) { free(data); free(ret); return NULL; }
+        ret->username = calloc(1, ret->uname_length + 1);
         memcpy(ret->username, data+6, ret->uname_length);  // copy the username
     }
-
     free(data);
     return ret;
 }
@@ -136,23 +142,27 @@ struct TRPacket * recv_usr_pkt(int sockfd) {
     uint8_t *data = calloc(1, data_size);
 
     int _read = recv_n_bytes(sockfd, data, 2);  // read the size of the packet only
+    if (_read != 0) { free(data); free(ret); return NULL; }
     data_size = ntohs(*((uint16_t *) data));  // conversion magic
+    if (data_size < 6) { free(data); free(ret); return NULL; }
 
     data = realloc(data, data_size);
     _read = recv_n_bytes(sockfd, data+2, data_size-2);  // read the rest
+    if (_read != 0) { free(data); free(ret); return NULL; }
 
     unsigned int type = ntohs(*((uint16_t *) (data+2)));  // get the type
     if (type != 0 && type != 1) {  // wrong type
         free(data);
+        free(ret);
         return NULL;
     }
 
     ret->type = type;
     ret->uname_length = ntohs(*((uint16_t *) (data+4)));  // get the size
-    ret->username = calloc(1, ret->uname_length);
+    if (6 + ret->uname_length > data_size) { free(data); free(ret); return NULL; }
+    ret->username = calloc(1, ret->uname_length + 1);
 
     memcpy(ret->username, data+6, ret->uname_length);  // copy the username
-
     free(data);
     return ret;
 }
@@ -226,23 +236,27 @@ struct TRPacket * recv_typetext_pkt(int sockfd) {
     uint8_t *data = calloc(1, data_size);
 
     int _read = recv_n_bytes(sockfd, data, 2);  // read the size of the packet only
+    if (_read != 0) { free(data); free(ret); return NULL; }
     data_size = ntohs(*((uint16_t *) data));  // conversion magic
+    if (data_size < 6) { free(data); free(ret); return NULL; }
 
     data = realloc(data, data_size);
     _read = recv_n_bytes(sockfd, data+2, data_size-2);  // read the rest
+    if (_read != 0) { free(data); free(ret); return NULL; }
 
     unsigned int type = ntohs(*((uint16_t *) (data+2)));  // get the type
     if (type != 2) {  // wrong type
         free(data);
+        free(ret);
         return NULL;
     }
 
     ret->type = type;
     ret->text_length = ntohs(*((uint16_t *) (data+4)));  // get the size
-    ret->text = calloc(1, ret->text_length);
+    if (6 + ret->text_length > data_size) { free(data); free(ret); return NULL; }
+    ret->text = calloc(1, ret->text_length + 1);
 
     memcpy(ret->text, data+6, ret->text_length);  // copy the text
-
     free(data);
     return ret;
 }
@@ -291,14 +305,18 @@ struct TRPacket * recv_cntdwn_pkt(int sockfd) {
     uint8_t *data = calloc(1, data_size);
 
     int _read = recv_n_bytes(sockfd, data, 2);  // read the size of the packet only
+    if (_read != 0) { free(data); free(ret); return NULL; }
     data_size = ntohs(*((uint16_t *) data));  // conversion magic
+    if (data_size < 6) { free(data); free(ret); return NULL; }
 
     data = realloc(data, data_size);
     _read = recv_n_bytes(sockfd, data+2, data_size-2);  // read the rest
+    if (_read != 0) { free(data); free(ret); return NULL; }
 
     unsigned int type = ntohs(*((uint16_t *) (data+2)));  // get the type
     if (type != 3) {  // wrong type
         free(data);
+        free(ret);
         return NULL;
     }
 
@@ -333,6 +351,7 @@ int send_rstart_pkt(int sockfd, struct TRPacket *packet) {
     memcpy(data+2, &_packet_type, 2);
 
     int sent = sendall(sockfd, data, &data_size);
+    free(data);
 
     return 0;
 }
@@ -350,14 +369,18 @@ struct TRPacket * recv_rstart_pkt(int sockfd) {
     uint8_t *data = calloc(1, data_size);
 
     int _read = recv_n_bytes(sockfd, data, 2);
+    if (_read != 0) { free(data); free(ret); return NULL; }
     data_size = ntohs(*((uint16_t *) data));  // conversion magic
+    if (data_size < 4) { free(data); free(ret); return NULL; }
 
     data = realloc(data, data_size);
     _read = recv_n_bytes(sockfd, data+2, data_size-2);  // read the rest
+    if (_read != 0) { free(data); free(ret); return NULL; }
 
     unsigned int type = ntohs(*((uint16_t *) (data+2)));  // get the type
     if (type != 4) {  // wrong type
         free(data);
+        free(ret);
         return NULL;
     }
 
@@ -416,14 +439,18 @@ struct TRPacket * recv_progress_pkt(int sockfd) {
     uint8_t *data = calloc(1, data_size);
 
     int _read = recv_n_bytes(sockfd, data, 2);  // read the size of the packet only
+    if (_read != 0) { free(data); free(ret); return NULL; }
     data_size = ntohs(*((uint16_t *) data));  // conversion magic
+    if (data_size < 10) { free(data); free(ret); return NULL; }
 
     data = realloc(data, data_size);
     _read = recv_n_bytes(sockfd, data+2, data_size-2);  // read the rest
+    if (_read != 0) { free(data); free(ret); return NULL; }
 
     unsigned int type = ntohs(*((uint16_t *) (data+2)));  // get the type
     if (type != 5) {  // wrong type
         free(data);
+        free(ret);
         return NULL;
     }
 
@@ -432,9 +459,9 @@ struct TRPacket * recv_progress_pkt(int sockfd) {
     ret->progress = ntohs(*((uint16_t *) (data+6)));
     ret->wpm = ntohs(*((uint16_t *) (data+8)));
 
-    ret->prog_username = calloc(1, ret->uname_length);
+    if (10 + ret->puname_length > data_size) { free(data); free(ret); return NULL; }
+    ret->prog_username = calloc(1, ret->puname_length + 1);
     memcpy(ret->prog_username, data+10, ret->puname_length);  // copy the username
-
     free(data);
     return ret;
 }
@@ -465,6 +492,7 @@ int send_urhost_pkt(int sockfd, struct TRPacket *packet) {
     memcpy(data+4, &_host, 2);
 
     int sent = sendall(sockfd, data, &data_size);
+    free(data);
 
     return 0;
 }
@@ -482,14 +510,18 @@ struct TRPacket * recv_urhost_pkt(int sockfd) {
     uint8_t *data = calloc(1, data_size);
 
     int _read = recv_n_bytes(sockfd, data, 2);
+    if (_read != 0) { free(data); free(ret); return NULL; }
     data_size = ntohs(*((uint16_t *) data));  // conversion magic
+    if (data_size < 6) { free(data); free(ret); return NULL; }
 
     data = realloc(data, data_size);
     _read = recv_n_bytes(sockfd, data+2, data_size-2);  // read the rest
+    if (_read != 0) { free(data); free(ret); return NULL; }
 
     unsigned int type = ntohs(*((uint16_t *) (data+2)));  // get the type
     if (type != 6) {  // wrong type
         free(data);
+        free(ret);
         return NULL;
     }
 

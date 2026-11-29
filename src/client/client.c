@@ -64,7 +64,7 @@ int main() {
 
     int state = 1;
 
-    char *typed = calloc(1, strlen(type_text));  // Text typed by player
+    char *typed = calloc(1, strlen(type_text) + 1);  // Text typed by player
     int text_position = 0;  // Current position in text
     int typed_ch;  // Last typed character
     int text_len = strlen(type_text);  // Total text length
@@ -185,7 +185,7 @@ int main() {
             int recvd = poll(server_pollfd, 1, 15);  // poll the server for 15ms
             if (recvd) {
                 struct TRPacket *recv_update = recv_progress_pkt(sd);
-
+                if (recv_update == NULL) { state = 0; break; }
                 for (i = 0; i < num_users; i++) {
                     if (strcmp(recv_update->username, other_players[i].username) == 0) {
                         other_players[i].progress = recv_update->progress;
@@ -221,7 +221,7 @@ int main() {
             int recvd = poll(server_pollfd, 1, 20);  // poll the server for 20ms
             if (recvd) {
                 struct TRPacket *recv_update = recv_progress_pkt(sd);
-
+                if (recv_update == NULL) { state = 0; break; }
                 for (i = 0; i < num_users; i++) {
                     if (strcmp(recv_update->username, other_players[i].username) == 0) {
                         other_players[i].progress = recv_update->progress;
@@ -245,7 +245,7 @@ int main() {
             else mvprintw(0, col-26, "WPM: %d", wpm);
             if (wpm < 100) mvprintw(0, col-19, " ");
 
-            accuracy = (100 * (total_typed-num_errors) / total_typed);  // Calculate accuracy
+            accuracy = total_typed > 0 ? (100 * (total_typed-num_errors) / total_typed) : 100;  // Calculate accuracy
             mvprintw(0, col-16, "Accuracy: %d", accuracy);
             if (accuracy < 100) mvprintw(0, col-4, " ");  // janky fix but ok
 
